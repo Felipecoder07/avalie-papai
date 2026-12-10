@@ -30,6 +30,8 @@ Reorganizada em 05/11/2026. Os guias abaixo distinguem implementação, critéri
 
 Estes registros incluem diagnósticos datados. Os itens abertos precisam ser revalidados; nenhuma pendência foi encerrada por esta organização.
 
+- [Backlog do Admin Master](planejamento/ADMIN_MASTER_BACKLOG.md) com comportamento esperado e testes de aceitação.
+
 - [Execução das correções Pix](planejamento/PLANO_IMPLEMENTACAO_CORRECAO_PIX_2026-10-10.md): correções locais registradas; homologação externa e conciliação histórica ainda abertas no documento.
 - [Liberação Pix](planejamento/PIX_LIBERACAO_2026-09-29.md).
 - [Roteiro externo](planejamento/HOMOLOGACAO_EXTERNA_2026-09-22.md).

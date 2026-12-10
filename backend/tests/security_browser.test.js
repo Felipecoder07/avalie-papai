@@ -15,13 +15,14 @@ beforeAll(async () => {
   const frontend = path.resolve(__dirname, '../../frontend');
   const { createServer } = await import(pathToFileURL(path.join(frontend,'node_modules/vite/dist/node/index.js')).href);
   const { default: react } = await import(pathToFileURL(path.join(frontend,'node_modules/@vitejs/plugin-react/dist/index.js')).href);
-  vite = await createServer({root:frontend,configFile:false,envFile:false,plugins:[react()],
-    server:{middlewareMode:true,hmr:false,host:'127.0.0.1'},logLevel:'error'});
   let app;
   server = http.createServer((req,res) => {
     if (req.url.startsWith('/api/') || req.url.startsWith('/uploads/')) app(req,res);
     else vite.middlewares(req,res);
   });
+  vite = await createServer({root:frontend,configFile:false,envFile:false,plugins:[react()],
+    cacheDir:path.join(frontend,'node_modules/.vite-security-browser'),
+    server:{middlewareMode:true,hmr:false,host:'127.0.0.1',ws:{server},watch:null},logLevel:'error'});
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   origin = 'http://127.0.0.1:'+server.address().port;
   process.env.CORS_ALLOWED_ORIGINS = origin;

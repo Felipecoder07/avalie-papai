@@ -36,11 +36,12 @@ describe('session consumers', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each(['encoded', 'legacy'])('displays the readable arena name from %s storage', (format) => {
-    if (format === 'encoded') safeStorage.setItem('arena_nome', 'Arena São João');
-    else localStorage.setItem('arena_nome', 'Arena São João');
+  it.each(['encoded', 'legacy'])('displays the readable arena name from a %s session', (format) => {
+    const user = JSON.stringify({ perfil: 'Administrador', tenant_id: 2, arena_slug: 'sao-joao', arena_nome: 'Arena São João' });
+    if (format === 'encoded') safeStorage.setItem('courtmanager_user', user);
+    else localStorage.setItem('courtmanager_user', user);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
     render(<MemoryRouter><AdminTopbar onToggleSidebar={vi.fn()} /></MemoryRouter>);
     expect(screen.getByText('Arena São João')).toBeInTheDocument();
-
   });
 });

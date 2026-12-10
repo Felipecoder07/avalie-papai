@@ -3,8 +3,15 @@ import supertest from 'supertest';
 
 process.env.NODE_ENV = 'test';
 const { db } = require('./helpers/securityFixture.cjs');
+const { getTodayString } = require('../src/utils/dateUtils');
 
 import app from '../src/app';
+
+function bookingDate(daysAhead) {
+  const date = new Date(`${getTodayString('America/Sao_Paulo')}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + daysAhead);
+  return date.toISOString().slice(0, 10);
+}
 
 describe('Módulo de Autenticação e Cadastro do Atleta por Tenant', () => {
   const testSlug = 'felp-arena';
@@ -165,7 +172,7 @@ describe('Módulo de Autenticação e Cadastro do Atleta por Tenant', () => {
       }
       throw new Error('Unexpected external request: ' + url);
     }));
-    const dataRes = `2026-11-${Math.floor(Math.random() * 15 + 10)}`;
+    const dataRes = bookingDate(3);
     const resMulti = await supertest(app)
       .post(`/api/public/tenant/${testSlug}/agendar`)
       .set('Cookie', athleteSession.cookie)
@@ -188,8 +195,8 @@ describe('Módulo de Autenticação e Cadastro do Atleta por Tenant', () => {
     expect(resMulti.body.reservas_ids).toHaveLength(2);
   });
 
-  it('8. Deve manter vaga como disponível quando a reserva for Pendente e liberar via POST /tenant/:slug/cancelar-pendente', async () => {
-    const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  it('8. Deve marcar a vaga como ocupada enquanto a reserva estiver pendente e solicitar o cancelamento', async () => {
+    const futureDate = bookingDate(1);
     // 8a. Faz um agendamento pendente
     const resAgendar = await supertest(app)
       .post(`/api/public/tenant/${testSlug}/agendar`)
@@ -206,7 +213,7 @@ describe('Módulo de Autenticação e Cadastro do Atleta por Tenant', () => {
     expect(resAgendar.status).toBe(201);
     const reservaId = resAgendar.body.reserva_id;
 
-    // 8b. Consulta a disponibilidade pública: A vaga DEVE continuar 'disponivel' (não travada por pendente)
+    // 8b. Consulta a disponibilidade enquanto a reserva está pendente.
     const resDisp = await supertest(app)
       .get(`/api/public/tenant/${testSlug}/disponibilidade?data=${futureDate}`);
     expect(resDisp.status).toBe(200);
@@ -226,36 +233,30 @@ describe('Módulo de Autenticação e Cadastro do Atleta por Tenant', () => {
   });
 
   it('9. Deve marcar horários passados como status: passado e rejeitar agendamentos no passado (HTTP 400)', async () => {
-    const { getTodayString, getLocalTimeString } = require('../src/utils/dateUtils');
-    const todayStr = getTodayString();
-    const currentTimeStr = getLocalTimeString();
+    const todayStr = bookingDate(0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(`${todayStr}T15:00:00Z`));
+      const resDisp = await supertest(app)
+        .get(`/api/public/tenant/${testSlug}/disponibilidade?data=${todayStr}`);
+      expect(resDisp.status).toBe(200);
+      const pastSlot = resDisp.body.quadras[0].slots.find((s) => s.hora_inicio === '10:00');
+      expect(pastSlot?.status).toBe('passado');
 
-    // 9a. Consulta a disponibilidade no dia de hoje
-    const resDisp = await supertest(app)
-      .get(`/api/public/tenant/${testSlug}/disponibilidade?data=${todayStr}`);
-    expect(resDisp.status).toBe(200);
-
-    const slots = resDisp.body.quadras[0].slots;
-    const pastSlot = slots.find((s) => s.status === 'passado');
-    if (pastSlot) {
-      expect(pastSlot.status).toBe('passado');
-    }
-
-    // 9b. Tenta agendar um horário retroativo no passado (ex: 06:00 da manhã de hoje)
-    const resFailPast = await supertest(app)
-      .post(`/api/public/tenant/${testSlug}/agendar`)
-      .send({
-        nome: 'Atleta Teste Passado',
-        telefone: '11933332222',
-        quadra_id: 888,
-        data_reserva: todayStr,
-        hora_inicio: '06:00',
-        hora_fim: '07:00'
-      });
-
-    if (currentTimeStr >= '06:00') {
+      const resFailPast = await supertest(app)
+        .post(`/api/public/tenant/${testSlug}/agendar`)
+        .send({
+          nome: 'Atleta Teste Passado',
+          telefone: '11933332222',
+          quadra_id: 888,
+          data_reserva: todayStr,
+          hora_inicio: '10:00',
+          hora_fim: '11:00'
+        });
       expect(resFailPast.status).toBe(400);
       expect(resFailPast.body.error).toContain('já encerrou');
+    } finally {
+      vi.useRealTimers();
     }
   });
 
@@ -273,7 +274,7 @@ describe('Módulo de Autenticação e Cadastro do Atleta por Tenant', () => {
         nome: 'Atleta Teste Sem Pix',
         telefone: '11922221111',
         quadra_id: 888,
-        data_reserva: '2026-12-01',
+        data_reserva: bookingDate(2),
         hora_inicio: '14:00',
         hora_fim: '15:00'
       });

@@ -18,14 +18,15 @@ beforeAll(async () => {
   const { default: tailwindConfig } = await import(pathToFileURL(path.join(frontend,'tailwind.config.js')).href);
   const tailwind = require(path.join(frontend,'node_modules/tailwindcss'));
   const autoprefixer = require(path.join(frontend,'node_modules/autoprefixer'));
-  vite = await createServer({root:frontend,configFile:false,envFile:false,plugins:[react()],
-    css:{postcss:{plugins:[tailwind({...tailwindConfig,content:[path.join(frontend,'index.html'),path.join(frontend,'src/**/*.{js,ts,jsx,tsx}').replaceAll('\\','/')]}),autoprefixer()]}},
-    server:{middlewareMode:true,hmr:false,host:'127.0.0.1'},logLevel:'error'});
   let app;
   server = http.createServer((req,res) => {
     if (req.url.startsWith('/api/') || req.url.startsWith('/uploads/')) app(req,res);
     else vite.middlewares(req,res);
   });
+  vite = await createServer({root:frontend,configFile:false,envFile:false,plugins:[react()],
+    cacheDir:path.join(frontend,'node_modules/.vite-master-browser'),
+    css:{postcss:{plugins:[tailwind({...tailwindConfig,content:[path.join(frontend,'index.html'),path.join(frontend,'src/**/*.{js,ts,jsx,tsx}').replaceAll('\\','/')]}),autoprefixer()]}},
+    server:{middlewareMode:true,hmr:false,host:'127.0.0.1',ws:{server},watch:null},logLevel:'error'});
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   origin = 'http://127.0.0.1:'+server.address().port;
   process.env.CORS_ALLOWED_ORIGINS = origin;
@@ -59,7 +60,7 @@ afterAll(async () => {
 },30000);
 
 it('valida cadastro, edição, pagamento, comunicação e recuperação no navegador real', async () => {
-  const output = path.resolve(__dirname,'../../artifacts/master-final');
+  const output = path.resolve(process.env.MASTER_BROWSER_ARTIFACTS_DIR || path.join(__dirname,'../../artifacts/master-final'));
   await fs.mkdir(output,{recursive:true});
   await page.setViewportSize({width:1440,height:1000});
   const errors = [], dialogs = [];
@@ -71,8 +72,8 @@ it('valida cadastro, edição, pagamento, comunicação e recuperação no naveg
       .map(animation => animation.finished.catch(() => {}))));
     return page.screenshot({path:path.join(output,name+'.png'),fullPage:true,animations:'disabled'});
   };
-  await page.goto(origin+'/master/arenas');
-  await page.getByRole('button',{name:'Cadastrar arena',exact:true}).click();
+  await page.goto(origin+'/master/arenas',{waitUntil:'commit'});
+  await page.getByRole('button',{name:'Cadastrar arena',exact:true}).click({timeout:60000});
   await page.getByPlaceholder('Ex.: Arena Vôlei Sul').fill('Arena Revisão Visual');
   await page.getByPlaceholder('contato@arena.com.br').fill('visual@example.test');
   await screenshot('01-cadastro');

@@ -1,0 +1,51 @@
+@startuml
+title Arenix • Arquitetura recomendada
+left to right direction
+component "Painel gestor e Master" as panel
+component "Portal do atleta" as portal
+component "Mercado Pago" as mp <<externo>>
+component "Google" as google <<externo>>
+component "SMTP" as smtp <<externo>>
+package "Backend Node.js • uma unidade de implantação" {
+ component "API Express" as api
+ component "Entrada de webhooks" as wh
+ component "Agendador" as cron
+ component "Identidade e acesso" as auth
+ component "Agenda" as agenda
+ component "Pagamentos de reservas" as pay
+ component "Assinaturas e faturamento SaaS" as bill
+ component "Adaptador Mercado Pago" as gateway
+ component "Notificações" as notify
+ component "Persistência SQLite" as data
+}
+database "SQLite em volume persistente" as db
+panel ..> api
+portal ..> api
+mp ..> wh : evento assinado
+wh ..> pay : evento de reserva
+wh ..> bill : evento de fatura
+api ..> auth : sessão e autorização
+api ..> agenda : disponibilidade e reserva
+api ..> pay : cobrança e estorno
+api ..> bill : planos e mensalidades
+cron ..> pay : reconciliar tentativas
+cron ..> agenda : expirar reservas elegíveis
+cron ..> bill : vencer e reconciliar faturas
+cron ..> notify : entregar mensagens pendentes
+pay ..> agenda : aplicar resultado financeiro à reserva
+pay ..> gateway
+bill ..> gateway
+gateway ..> mp
+auth ..> google
+notify ..> smtp
+auth ..> data
+agenda ..> data
+pay ..> data
+bill ..> data
+notify ..> data
+data ..> db
+note bottom of data
+Cada módulo grava suas próprias tabelas.
+Transações locais podem abranger módulos.
+end note
+@enduml
